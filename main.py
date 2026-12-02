@@ -47,6 +47,8 @@ def user_selected_repos(all_repos):
     """
     Use Tkinter to create a list of all user repos and a checkbox next to them. 
     User will check which repos they would like consolidated.
+    INPUT: String of remote repository links and info
+    OUTPUT: List of remote repository links
     """
     root = Tk()
     frm = ttk.Frame(root, padding=10)
@@ -71,15 +73,12 @@ def user_selected_repos(all_repos):
     return selected_repos
 
 
-
-if __name__ == "__main__":
-
-
-    exit_code, output = run_cmd("gh repo list")
-    repos = generate_repo_list(output)
-
-    selected_repos = user_selected_repos(repos)
-
+def find_local_selected_repos(selected_repos):
+    """
+    Of the selected repos, finds which ones currently exist locally
+    INPUT: List of remote repository links
+    OUTPUT: Paths to selected repositories that exist locally 
+    """
     for i in range(len(selected_repos)):
         path_split = selected_repos[i].split("/")
         selected_repos[i] = path_split[-1]
@@ -88,9 +87,39 @@ if __name__ == "__main__":
     local_repos = run_cmd("dir C:\\Users\\marle\\GitHub\\.git /s /b /a:h")
     local_repos = local_repos[1].split("\n")
     local_repos.pop()
-    for i in range(len(local_repos)):
-        path_split = local_repos[i].split("\\")
-        local_repos[i] = path_split[-2]
-    print(local_repos)
-    # root = Path(input("Enter path to your desired root folder (folder doesn't have to exist). All of your local selected repos will be moved here: ").strip())
-    # root.mkdir(parents=True, exist_ok=True)
+    local_selected_repos = []
+    for repo in local_repos:
+        exit_code, remote = run_cmd(f"cd {repo} & git remote -v")
+        link = remote.split(' ')[1]
+        remote_name_with_git = link.split('/')[4]
+        remote_name = remote_name_with_git.split('.')[0]
+        if remote_name in selected_repos:
+            local_selected_repos.append(repo.removesuffix('\\.git'))
+    return local_selected_repos
+
+
+if __name__ == "__main__":
+
+    #get all repositories from github account and clean them into a list
+    exit_code, output = run_cmd("gh repo list")
+    repos = generate_repo_list(output)
+
+    #generate a tkinter window. List of repos with checkboxes used to select which repos to be consolidated
+    selected_repos = user_selected_repos(repos)
+
+    #finds which of selected repos exist locally and puts their paths into a list
+    local_selected_repos = find_local_selected_repos(selected_repos)
+    print(local_selected_repos)
+
+    #asks for root directory for repos to be consolidated(Make it a repository here?)
+    root = Path(input("Enter path to your desired root folder (folder doesn't have to exist). All of your local selected repos will be moved here: ").strip())
+    root.mkdir(parents=True, exist_ok=True)
+    print(root)
+
+    print("path created")
+
+    #for each local repo, remove its .git folder, making it not a repo, and move it into new root folder
+    # for path in local_selected_repos:
+    #     run_cmd(f"cd {path} & rmdir /s /q .git")
+    #     run_cmd(f'move {path} {root}')
+    # run_cmd("gh repo delete owner/repo")
